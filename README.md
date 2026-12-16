@@ -1,8 +1,8 @@
 # ITOC360 for Graylog
-> Maintained by the [ITOC360](https://itoc360.com) team.
+> Maintained by the [ITOC360](https://www.itoc360.com) team.
 
 
-Route Graylog event notifications into [ITOC360](https://itoc360.com) for on-call alerting, escalation and incident management.
+Route Graylog event notifications into [ITOC360](https://www.itoc360.com) for on-call alerting, escalation and incident management.
 
 ITOC360 is an incident response platform: it receives alerts from your monitoring stack, deduplicates them, applies priority and escalation policies, and pages the right on-call engineer through push, SMS, voice and chat channels.
 
@@ -11,7 +11,7 @@ This integration lets Graylog act as an alert source for ITOC360 using Graylog's
 ## Why use it
 
 - **On-call scheduling for Graylog alerts.** Graylog notifications go to a rotation with escalation rules instead of a shared inbox or a chat channel nobody owns at 03:00.
-- **Deduplication.** Repeated triggers of the same event definition collapse into a single alert instead of flooding your team.
+- **One alert per notification.** Every Graylog notification opens its own ITOC360 alert, carrying the event definition title, the log message and the mapped priority.
 - **Priority mapping.** Graylog event priority is translated to ITOC360 priority, so a High-priority definition escalates faster than an informational one.
 - **Incident lifecycle.** Alerts can be acknowledged, escalated, grouped into incidents, silenced during maintenance windows, and reported on.
 
@@ -88,11 +88,10 @@ A `2xx` response with an event id means the source token and payload were accept
 | --- | --- |
 | `event_definition_title` | Alert title |
 | `event.message` | Alert message |
-| `event.source` | Source host |
 | `event.priority` | Alert priority |
-| `event.timestamp` | Event time |
-| `event_definition_id` + `event.key` | Deduplication fingerprint |
-| `backlog` | Attached log context |
+| `event.id` | Alert fingerprint |
+
+The full notification body, including `event.source`, `event.timestamp` and `backlog`, is stored on the alert under **Metadata**.
 
 ### Priority
 
@@ -104,25 +103,17 @@ A `2xx` response with an event id means the source token and payload were accept
 
 If a definition sends no usable priority, the alert defaults to MEDIUM. The mapping can be overridden per source in ITOC360.
 
-### Deduplication
+### One alert per notification
 
-The fingerprint is derived from the event definition id combined with the event key. In practice:
+The fingerprint is derived from `event.id`, which Graylog generates fresh for every event. Every notification therefore opens a new ITOC360 alert; repeated triggers of the same event definition are not merged into one.
 
-- **Event definitions without grouping fields** send an empty `event.key`, so every trigger of that definition deduplicates into one open alert. Repeated triggers are appended to the alert's event timeline rather than paging again.
-- **Event definitions with grouping fields configured** send a populated `event.key`, so each distinct group (per host, per service, and so on) gets its own alert.
-
-If you want one alert per affected host instead of one alert per definition, configure grouping fields on the Graylog event definition.
+To reduce the number of alerts, tune the event definition in Graylog: its search interval and its notification grace period decide how often it fires.
 
 ### Resolution
 
 **Graylog does not send a recovery or resolution notification.** Its event system emits a notification when a condition matches and nothing when the condition stops matching. This is a Graylog behaviour, not an integration limitation, and it means alerts from Graylog do not close by themselves.
 
-Close them in one of these ways:
-
-- Resolve the alert or its incident manually in ITOC360 once the underlying issue is fixed.
-- Configure an auto-close policy on the ITOC360 source so alerts that stop repeating are closed after a defined interval.
-
-If you need true state tracking, pair the alerting definition with a second definition that matches the recovered condition and route it to a separate workflow.
+Resolve the alert, or the incident it belongs to, manually in ITOC360 once the underlying issue is fixed.
 
 ## Troubleshooting
 
@@ -132,13 +123,13 @@ If you need true state tracking, pair the alerting definition with a second defi
 | `Invalid payload` | The request body does not match the expected Graylog notification shape. This normally means a custom body template was configured on the notification — remove it and let Graylog send its default body. |
 | Nothing arrives in ITOC360 | Check **System → Overview → Notifications** in Graylog for failed notification deliveries, then confirm the Graylog server can reach `api.itoc360.app` on 443 (proxies and egress firewalls are the usual culprits). |
 | Alerts arrive but nobody is paged | The ITOC360 source is not attached to an escalation policy, or the alert priority falls below the policy threshold. |
-| Repeated triggers create one alert instead of many | Expected behaviour. Configure grouping fields on the event definition to split them — see [Deduplication](#deduplication). |
+| Every trigger opens a new alert | Expected behaviour. Each Graylog notification becomes its own alert — see [One alert per notification](#one-alert-per-notification). |
 | Alerts never close | Expected behaviour. Graylog sends no recovery event — see [Resolution](#resolution). |
 
 ## Documentation and support
 
 - Integration guide: <https://docs.itoc360.com/integrations/inbound-integrations/log-management/graylog-integration>
-- Product: <https://itoc360.com>
+- Product: <https://www.itoc360.com>
 - Issues with this listing: open an issue in this repository.
 
 ## License
